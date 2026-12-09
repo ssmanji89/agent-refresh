@@ -5,7 +5,7 @@ import json, math, os, sys, time
 
 from agent_refresh import state
 from agent_refresh.machine import ASK, CONTINUE, MISSING, PRECOMPACT, held, resolve_handoff, step
-from agent_refresh.settings import compaction_point
+from agent_refresh.settings import COMPACT_RESERVE, compaction_point
 from agent_refresh.transcript import current_model, ready_path_after, tokens_used
 
 DEFAULT_RATIO = 0.85
@@ -27,7 +27,7 @@ def _context(event: str, data: dict, st: dict, env: dict, home: str, now: float)
         return ""  # fast path: no transcript reads on every tool call
     point = compaction_point(project_dir, current_model(t), home)
     path = ready_path_after(t, st.get("offset", 0)) if st.get("stage") == "asked" else ""
-    used, ask_at = tokens_used(t), point * ask_ratio(env) if point else None
+    used, ask_at = tokens_used(t), (point - COMPACT_RESERVE) * ask_ratio(env) if point else None
     act, new = step(st, event="tool" if event == "post-tool-use" else "stop", used=used,
                     ask_at=ask_at, hook_active=bool(data.get("stop_hook_active")),
                     path=path, resolved=resolve_handoff(path, cwd, project_dir), now=now)

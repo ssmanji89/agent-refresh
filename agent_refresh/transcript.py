@@ -4,6 +4,7 @@ from __future__ import annotations
 import json, os, re
 
 TAIL = 262144
+MAX_TAIL = TAIL * 64  # 16MB
 READY = re.compile(r"^\W*CONTEXT-READY:\s*(.+?)\s*$", re.M)
 
 
@@ -35,21 +36,32 @@ def _main_assistant(lines: list[str]):
             yield m
 
 
+def _last_main(path: str, pick, tail_bytes: int):
+    """pick() of the newest main-thread assistant message that has a value, widening the tail
+    x4 up to MAX_TAIL when large attachments or tool output push every assistant line out of it."""
+    while True:
+        found = None
+        for m in _main_assistant(_tail_lines(path, tail_bytes)):
+            v = pick(m)
+            if v is not None:
+                found = v
+        if found is not None or tail_bytes >= MAX_TAIL:
+            return found
+        tail_bytes *= 4
+
+
+def _usage(m: dict) -> int | None:
+    u = m.get("usage")
+    return sum(u.get(k) or 0 for k in ("input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens")) \
+        if isinstance(u, dict) else None
+
+
 def tokens_used(path: str, tail_bytes: int = TAIL) -> int | None:
-    used = None
-    for m in _main_assistant(_tail_lines(path, tail_bytes)):
-        u = m.get("usage")
-        if isinstance(u, dict):
-            used = sum(u.get(k) or 0 for k in ("input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens"))
-    return used
+    return _last_main(path, _usage, tail_bytes)
 
 
 def current_model(path: str, tail_bytes: int = TAIL) -> str | None:
-    model = None
-    for m in _main_assistant(_tail_lines(path, tail_bytes)):
-        if isinstance(m.get("model"), str):
-            model = m["model"]
-    return model
+    return _last_main(path, lambda m: m["model"] if isinstance(m.get("model"), str) else None, tail_bytes)
 
 
 def ready_path_after(path: str, offset: int) -> str:

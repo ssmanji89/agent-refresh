@@ -19,6 +19,11 @@ class TokensUsed(unittest.TestCase):
         self.assertEqual(n, 300000)
         self.assertLess(time.monotonic() - start, 0.5)
 
+    def test_finds_usage_behind_large_attachments(self):
+        # live 16:36:28Z: the newest 256KB held only attachments and tool output
+        f = write([usage(160000, model="claude-sonnet-5-5")] + [msg("user", "y" * 100000)] * 4)
+        self.assertEqual((t.tokens_used(f), t.current_model(f)), (160000, "claude-sonnet-5-5"))
+
     def test_corrupt_lines_skipped(self):
         self.assertEqual(t.tokens_used(write(["{bad", usage(5000), "\x00garbage"])), 5000)
 

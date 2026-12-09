@@ -4,6 +4,7 @@ from __future__ import annotations
 import json, os
 
 MIN_WINDOW = 100000  # Claude Code's documented minimum for autoCompactWindow
+COMPACT_RESERVE = 33000  # compaction starts this far below the setting (output reserve + buffer); measured live 2026-12-09
 
 
 def settings_layers(project_dir: str, home: str) -> list[tuple[str, dict]]:

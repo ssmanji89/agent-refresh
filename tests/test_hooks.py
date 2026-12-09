@@ -64,7 +64,13 @@ class Hooks(unittest.TestCase):
         self.run_hook("post-tool-use")
         rec = self.trace()[-1]
         self.assertEqual((rec["event"], rec["sid"], rec["used"], rec["ask_at"], rec["act"]),
-                         ("post-tool-use", "s1", 350000, 340000.0, "ask"))
+                         ("post-tool-use", "s1", 350000, 311950.0, "ask"))
+
+    def test_ask_accounts_for_compaction_reserve(self):
+        # live 16:36:42Z: with 250000 set, compaction began right after 215949 tokens
+        write([usage(320000)], self.t)  # under 0.85 x 400000, over 0.85 x (400000 - 33000)
+        out = json.loads(self.run_hook("post-tool-use"))
+        self.assertEqual(out["hookSpecificOutput"]["additionalContext"], m.ASK)
 
     def test_no_trace_without_debug(self):
         write([usage(350000)], self.t)
