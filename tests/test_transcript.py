@@ -24,6 +24,14 @@ class TokensUsed(unittest.TestCase):
         f = write([usage(160000, model="claude-sonnet-5-5")] + [msg("user", "y" * 100000)] * 4)
         self.assertEqual((t.tokens_used(f), t.current_model(f)), (160000, "claude-sonnet-5-5"))
 
+    def test_usage_before_compaction_is_stale(self):
+        # live 16:39:49Z: right after compaction the hook read the pre-compaction 214913 and asked again
+        boundary = '{"type": "system", "subtype": "compact_boundary", "isSidechain": false}'
+        f = write([usage(214913, model="claude-sonnet-5-5"), boundary, msg("user", "Continue from your handoff")])
+        self.assertEqual((t.tokens_used(f), t.current_model(f)), (None, "claude-sonnet-5-5"))
+        f = write([usage(214913), boundary, msg("user", "go"), usage(184000)])
+        self.assertEqual(t.tokens_used(f), 184000)
+
     def test_corrupt_lines_skipped(self):
         self.assertEqual(t.tokens_used(write(["{bad", usage(5000), "\x00garbage"])), 5000)
 

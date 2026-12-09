@@ -23,8 +23,11 @@ def _tail_lines(path: str, tail_bytes: int) -> list[str]:
 
 
 def _main_assistant(lines: list[str]):
-    """Parsed non-sidechain assistant records, in order; bad lines skipped."""
+    """Parsed non-sidechain assistant records, in order, with None marking a compaction; bad lines skipped."""
     for ln in lines:
+        if '"compact_boundary"' in ln:
+            yield None
+            continue
         if '"assistant"' not in ln:
             continue
         try:
@@ -36,16 +39,21 @@ def _main_assistant(lines: list[str]):
             yield m
 
 
-def _last_main(path: str, pick, tail_bytes: int):
+def _last_main(path: str, pick, tail_bytes: int, since_compaction: bool = False):
     """pick() of the newest main-thread assistant message that has a value, widening the tail
-    x4 up to MAX_TAIL when large attachments or tool output push every assistant line out of it."""
+    x4 up to MAX_TAIL when large attachments or tool output push every assistant line out of it.
+    since_compaction: values from before the last compaction are stale, so give None instead."""
     while True:
-        found = None
+        found, compacted = None, False
         for m in _main_assistant(_tail_lines(path, tail_bytes)):
+            if m is None:
+                if since_compaction:
+                    found, compacted = None, True
+                continue
             v = pick(m)
             if v is not None:
                 found = v
-        if found is not None or tail_bytes >= MAX_TAIL:
+        if found is not None or compacted or tail_bytes >= MAX_TAIL:
             return found
         tail_bytes *= 4
 
@@ -57,7 +65,7 @@ def _usage(m: dict) -> int | None:
 
 
 def tokens_used(path: str, tail_bytes: int = TAIL) -> int | None:
-    return _last_main(path, _usage, tail_bytes)
+    return _last_main(path, _usage, tail_bytes, since_compaction=True)
 
 
 def current_model(path: str, tail_bytes: int = TAIL) -> str | None:
