@@ -54,6 +54,49 @@ class Hooks(unittest.TestCase):
         self.assertIn("Continue from your handoff: " + st["path"], out["hookSpecificOutput"]["additionalContext"])
         self.assertEqual(state.load("s1"), {})
 
+    def trace(self):
+        with open(os.path.join(self.state, "debug.log")) as f:
+            return [json.loads(l) for l in f]
+
+    def test_debug_trace_records_each_decision(self):
+        write([usage(350000)], self.t)
+        self.env["AGENT_REFRESH_DEBUG"] = "1"
+        self.run_hook("post-tool-use")
+        rec = self.trace()[-1]
+        self.assertEqual((rec["event"], rec["sid"], rec["used"], rec["ask_at"], rec["act"]),
+                         ("post-tool-use", "s1", 350000, 340000.0, "ask"))
+
+    def test_no_trace_without_debug(self):
+        write([usage(350000)], self.t)
+        self.run_hook("post-tool-use")
+        self.assertFalse(os.path.exists(os.path.join(self.state, "debug.log")))
+
+    def test_debug_trace_records_fail_open_errors(self):
+        os.environ["AGENT_REFRESH_DEBUG"] = "1"
+        try:
+            with redirect_stderr(io.StringIO()), redirect_stdout(io.StringIO()):
+                sys.stdin, saved = io.StringIO("[]"), sys.stdin
+                try:
+                    h.main(["stop"])
+                finally:
+                    sys.stdin = saved
+        finally:
+            del os.environ["AGENT_REFRESH_DEBUG"]
+        self.assertIn("not a JSON object", self.trace()[-1]["error"])
+
+    def test_debug_trace_records_every_invocation(self):
+        os.environ["AGENT_REFRESH_DEBUG"] = "1"
+        try:
+            with redirect_stdout(io.StringIO()):
+                sys.stdin, saved = io.StringIO(json.dumps(self.d(source="compact"))), sys.stdin
+                try:
+                    h.main(["session-start"])
+                finally:
+                    sys.stdin = saved
+        finally:
+            del os.environ["AGENT_REFRESH_DEBUG"]
+        self.assertEqual((self.trace()[-1]["event"], self.trace()[-1]["out"]), ("session-start", ""))
+
     def test_stop_blocks_once_below_point_never(self):
         write([usage(100000)], self.t)
         self.assertEqual(self.run_hook("stop", stop_hook_active=False), "")

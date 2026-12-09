@@ -39,6 +39,12 @@ def save(sid: str, st: dict) -> None:
         raise
 
 
+def trace(record: dict) -> None:
+    os.makedirs(state_dir(), exist_ok=True)
+    with open(os.path.join(state_dir(), "debug.log"), "a") as f:
+        f.write(json.dumps(dict(record, ts=time.time())) + "\n")
+
+
 def prune(days: int = 7) -> None:
     d, cutoff = state_dir(), time.time() - days * 86400
     try:
