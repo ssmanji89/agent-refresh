@@ -1,63 +1,56 @@
-# agent-refresh
+# agent-refresh (Claude Code plugin)
 
-A coding agent low on context saves a handoff, gets a fresh context, and carries on from that handoff, without its
-work being interrupted.
+A Claude Code session near its compaction point writes its own handoff, compaction fires early, and the compacted context carries on from that handoff — in the Claude desktop app and the CLI, with nobody typing `/compact` or `/clear`.
 
-![Demo: an agent at 34% saves its handoff, replies CONTEXT-READY, is cleared and carries on from the handoff](docs/demo.gif)
+This is a fork of [Benjmhart/agent-refresh](https://github.com/Benjmhart/agent-refresh), which does the same job on Linux from outside Claude Code (a systemd timer that types `/clear` into tmux/herdr panes). This fork does it from inside, as a plugin, so it also works on macOS and in the desktop app.
 
-(Made-up agents in a throwaway herdr; the two passes, 10 minutes apart, run by hand.)
+## How a refresh goes
 
-Every 10 minutes a pass looks at each Claude Code session running in a herdr (or tmux) pane. One with less context left
-than the threshold (60% by default) is asked, once it is idle with an empty input box:
+1. Context reaches 85% of the compaction point. After the next tool call (or when the agent stops), agent-refresh asks once:
+   > [agent-refresh] Your context is near the compaction point. Finish the step you are on, start nothing new, and update your handoff now (the HANDOFF section of your task file, or HANDOFF.md): where the work stands; everything sent, posted or logged outside this repo and where; what waits on whom and when to check back; next steps; lessons. Commit it per your repo's rules, then reply exactly CONTEXT-READY: <path to the handoff>
+2. The agent writes the handoff and replies `CONTEXT-READY: <path>`. agent-refresh checks the file exists, then gets out of the way; work goes on.
+3. Claude Code auto-compacts at `autoCompactWindow`. agent-refresh tells the summary to open with "Continue from your handoff: <path>" and keep only what happened after the handoff.
+4. Right after compaction it adds: "Continue from your handoff: <path>. Read it first, then carry on with the next step." The turn keeps going.
 
-> [agent-refresh] Your context is at N% left. Start nothing new: update your handoff now (the HANDOFF section of your
-> task file, or HANDOFF.md: ...), commit it per your repo's rules, then reply exactly CONTEXT-READY: <path to the handoff>
+It never blocks a stop twice in a row, never interrupts a turn, and backs off when the agent does not answer: after 3 stops with no `CONTEXT-READY`, it waits 1, 2, 4, then 8 hours before asking again. Any error in its hooks lets the agent carry on (one `agent-refresh:` line on stderr).
 
-A later pass that finds that reply, the agent idle again, types `/clear` (and checks the session got a new id), then
-submits "Continue from your handoff: <path>. Read it first, then carry on with the next step." An interval `/loop`
-(`/loop 30m ...`) keeps running: it is a session cron job, which `/clear` keeps. A self-paced `/loop` (no interval)
-is typed again once the agent is idle.
+## Install
 
-It never interrupts a turn, kills anything, or types over a draft; a session showing a question, Claude's agent view,
-or being wound down by agent-upgrade is left until next pass. One that does not answer within 3 idle passes is left
-alone (reported in the log) and asked again after 1, 2, 4, then 8 hours.
+```
+/plugin install agent-refresh --marketplace ssmanji89/agent-refresh
+```
 
-## Use
+or from a shell:
 
-    python3 agent_refresh.py once [--dry-run]   # one pass
-    python3 agent_refresh.py status             # each session's context left and stage
-    python3 agent_refresh.py setup systemd      # writes ~/.config/systemd/user/agent-refresh.{service,timer}
-    systemctl --user daemon-reload && systemctl --user enable --now agent-refresh.timer
+```
+claude plugin marketplace add ssmanji89/agent-refresh
+claude plugin install agent-refresh@agent-refresh
+```
 
-From a script, `agent_refresh.setup_systemd(write=False)` returns `{path: content}` without writing, to rerun setup
-only when a file differs.
+Then run `/agent-refresh:setup` once per machine. A plugin cannot set `autoCompactWindow` itself, so setup shows your current value in every settings file, proposes one (400000 for 1M-context models, `--window 200k` gives 150000), and writes `~/.claude/settings.json` only after you say yes. Without a numeric `autoCompactWindow`, agent-refresh stands down.
 
-Context left comes from the status line's record (`~/.local/state/claude-ctx/<session id>`, when a status line writes
-one), else the transcript's last token usage over `AGENT_REFRESH_WINDOW` (default 200000).
+`/agent-refresh:status` lists recent sessions: stage, tokens in context, handoff path, back-off.
 
-Settings: `AGENT_REFRESH_THRESHOLD` (percent left, default 60), `AGENT_REFRESH_STATE` (default
-`~/.local/state/agent-refresh`), `AGENT_REFRESH_WINDOW`, `AGENT_UPGRADE_PATH`.
+## Settings
 
-## Needs
+- `autoCompactWindow` (Claude Code setting, set by setup): where compaction fires. Keep at least 100k tokens of headroom below the model's window: a value too close to the window, or too low for the tool output of one turn, makes Claude Code stop with "Autocompact is thrashing". A `modelSettings.<model>.autoCompactWindow` entry is honored.
+- `ask_at_ratio` (plugin option, default 0.85): ask for the handoff at this fraction of `autoCompactWindow`.
+- `AGENT_REFRESH_STATE` (environment): where per-session state lives; default `~/.local/state/agent-refresh`.
 
-[agent-upgrade](https://github.com/benjmhart/agent-upgrade), used as a library (pane discovery, idle and draft checks,
-typing, loop memory): found at `AGENT_UPGRADE_PATH`, else `~/.local/share/agent-upgrade`, else a sibling checkout
-`../agent-upgrade`. Python 3 standard library, Linux (`/proc`).
+## Why compaction, not `/clear`
+
+A clean `/clear` is what upstream does, and it is cleaner than a summary. On the desktop app it cannot be done unattended: a test on 2026-12-09 showed that clearing a desktop session leaves nothing running until the next message arrives (no `SessionStart` hook fires, a new session id starts on the next message), so nothing can restart the work. Auto-compaction stays inside the running turn, so the work continues. The summary that rides along is about 2k characters.
+
+## Running beside viyu-agents
+
+viyu-agents' carry-forward hooks also inject context after compaction. agent-refresh adds only its one "Continue from your handoff" line, so the two do not conflict.
 
 ## Tests
 
-    python3 test_agent_refresh.py   # unit: context, the state machine, prompt texts
-    bash tests/live.sh              # a real refresh of a Haiku agent in herdr-sandbox, 2-4 minutes
+```
+python3 -m unittest discover -s tests -v
+```
 
-MIT licensed.
+Python 3.9 or later, standard library only. The manual desktop check is in [docs/LIVE-TEST.md](docs/LIVE-TEST.md).
 
-## More tools
-
-- [herdr-queues](https://github.com/Benjmhart/herdr-queues): the sidebar and popup that sort every agent into what needs you now
-- [herdr-inandout](https://github.com/Benjmhart/herdr-inandout): back and forward through the herdr workspaces you visited, like a browser
-- [herdr-machine-icons](https://github.com/Benjmhart/herdr-machine-icons): one icon per pane for the machine it runs on
-- [agent-upgrade](https://github.com/Benjmhart/agent-upgrade): restarts your Claude Code agents onto a new version without losing work
-- [agent-decide](https://github.com/Benjmhart/agent-decide): every question your agents are waiting on, on every machine, answered from one screen
-- [agent-next](https://github.com/Benjmhart/agent-next): what every agent means to do next, on one screen: start a job, message it or ask it
-- [point-here](https://github.com/Benjmhart/point-here): Claude in Chrome points at what you must click, instead of describing it
-- [browser-steering](https://github.com/Benjmhart/browser-steering): your agent drives a browser faster, more accurately and on far fewer tokens
+MIT licensed. Upstream by Ben Hart; plugin fork by ssmanji89.
