@@ -1,0 +1,13 @@
+{
+  "name": "agent-refresh",
+  "description": "agent-refresh: agents near their compaction point write a handoff and continue from it after an early compaction",
+  "owner": {
+    "name": "ssmanji89"
+  },
+  "plugins": [
+    {
+      "name": "agent-refresh",
+      "source": "./"
+    }
+  ]
+}

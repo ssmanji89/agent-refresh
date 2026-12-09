@@ -1,6 +1,5 @@
 name: ci
-# Each push or PR: the unit tests, under a minute; a docs-only change runs nothing. Every job has a 5-minute budget.
-# agent-refresh imports agent-upgrade as a library: checked out beside it, where the import finds it.
+# Each push or PR: the unit tests on the oldest supported Python (macOS Command Line Tools ships 3.9) and a current one.
 on:
   push:
     paths-ignore: ["**.md", "docs/**", "LICENSE"]
@@ -11,15 +10,12 @@ jobs:
   test:
     timeout-minutes: 5
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.9", "3.12"]
     steps:
       - uses: actions/checkout@v5
-      - uses: actions/checkout@v5
-        with:
-          repository: benjmhart/agent-upgrade
-          path: agent-upgrade
       - uses: actions/setup-python@v6
         with:
-          python-version: "3.14"
-      - run: python3 test_*.py
-        env:
-          AGENT_UPGRADE_PATH: ${{ github.workspace }}/agent-upgrade
+          python-version: ${{ matrix.python-version }}
+      - run: python3 -m unittest discover -s tests -v

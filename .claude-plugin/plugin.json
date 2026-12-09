@@ -1,0 +1,21 @@
+{
+  "name": "agent-refresh",
+  "description": "When a session nears its compaction point, the agent writes its own handoff; compaction then fires early and the compacted context continues from that handoff. Works in the Claude desktop app and the CLI.",
+  "author": {
+    "name": "ssmanji89"
+  },
+  "homepage": "https://github.com/ssmanji89/agent-refresh",
+  "repository": "https://github.com/ssmanji89/agent-refresh",
+  "license": "MIT",
+  "keywords": ["context", "compaction", "handoff"],
+  "userConfig": {
+    "ask_at_ratio": {
+      "type": "number",
+      "title": "Ask for the handoff at",
+      "description": "Fraction of the compaction point (autoCompactWindow) at which the agent is asked to write its handoff",
+      "default": 0.85,
+      "min": 0.5,
+      "max": 0.98
+    }
+  }
+}
