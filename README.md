@@ -42,9 +42,9 @@ Then run `/agent-refresh:setup` once per machine. A plugin cannot set `autoCompa
 
 A clean `/clear` is what upstream does, and it is cleaner than a summary. On the desktop app it cannot be done unattended: a test on 2026-12-09 showed that clearing a desktop session leaves nothing running until the next message arrives (no `SessionStart` hook fires, a new session id starts on the next message), so nothing can restart the work. Auto-compaction stays inside the running turn, so the work continues. The summary that rides along is about 2k characters.
 
-## Running beside viyu-agents
+## Running beside other post-compaction hooks
 
-viyu-agents' carry-forward hooks also inject context after compaction. agent-refresh adds only its one "Continue from your handoff" line, so the two do not conflict.
+Other plugins' carry-forward hooks may also inject context after compaction. agent-refresh adds only its one "Continue from your handoff" line, so the two do not conflict.
 
 ## Tests
 

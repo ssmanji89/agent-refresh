@@ -420,7 +420,7 @@ git commit -m "Add setup and status: autoCompactWindow with consent, per-session
 
 - [ ] **Step 1: Delete the upstream daemon files** and confirm nothing imports them: `grep -rn "agent_upgrade\|agent_refresh.py\|systemd" --include=*.py --include=*.json . ` → no hits outside `docs/`.
 
-- [ ] **Step 2: Rewrite `README.md`**: what it does (one paragraph + the four-step flow), install (`claude plugin marketplace add ssmanji89/agent-refresh`, `claude plugin install agent-refresh@agent-refresh`, then `/agent-refresh:setup`), the `ask_at_ratio` option, the thrash-guard warning, running alongside viyu-agents carry hooks (agent-refresh adds one pointer line only), what changed from upstream and why (desktop app support; the 2026-12-09 test showing desktop clear cannot restart a session), credit and link to Benjmhart/agent-refresh, MIT.
+- [ ] **Step 2: Rewrite `README.md`**: what it does (one paragraph + the four-step flow), install (`claude plugin marketplace add ssmanji89/agent-refresh`, `claude plugin install agent-refresh@agent-refresh`, then `/agent-refresh:setup`), the `ask_at_ratio` option, the thrash-guard warning, running alongside other carry-forward plugins carry hooks (agent-refresh adds one pointer line only), what changed from upstream and why (desktop app support; the 2026-12-09 test showing desktop clear cannot restart a session), credit and link to Benjmhart/agent-refresh, MIT.
 
 - [ ] **Step 3: Write `docs/LIVE-TEST.md`**: the manual desktop check from Task 8, as numbered steps with the expected log lines.
 

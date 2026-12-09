@@ -21,13 +21,13 @@ The fork keeps upstream's core idea — **the agent writes its own handoff befor
 - A true empty-context reset (`/clear`) on desktop. Ruled out by the 2026-12-09 test below.
 - Upstream's tmux/herdr pane driver. The owner first chose "both modes, Linux on plain tmux"; the design dropped it because `autoCompactWindow` gives the same result in the Linux CLI with no daemon. (Design call, owner can reverse.)
 - Writing the handoff for the agent. The agent writes it; the plugin only asks, checks the file exists, and points at it.
-- Any client-specific or viyu-agents-specific logic. The plugin is client-agnostic.
+- Any client-specific or organization-specific logic. The plugin is client-agnostic.
 
 ## Anti-goals (failure even if it "works")
 
 - The agent stops doing its task to babysit the plugin, or is asked repeatedly in a loop.
 - Compaction thrashing (Claude Code ends the turn with "Autocompact is thrashing") because the compaction point was set too low.
-- A conflicting or doubled handoff instruction when viyu-agents' own carry-forward hooks also fire after compaction.
+- A conflicting or doubled handoff instruction when another plugin's carry-forward hooks also fire after compaction.
 - Silent failure: the agent replies CONTEXT-READY for a file that does not exist, and the compacted context is pointed at nothing.
 
 ## Evidence this design rests on (2026-12-09 throwaway test, desktop app, Haiku session)
@@ -86,7 +86,7 @@ Ask text (generic, adapted from upstream; fits ticket work without naming any cl
 
 **Status** (`/agent-refresh:status` and/or a `bin/agent-refresh status`): each recent session's percent used, stage, handoff path, and held-until time, from the state dir.
 
-**Coexistence with viyu-agents carry hooks.** viyu-agents' `carry-restore` also injects after `source: compact`. agent-refresh injects only its one pointer line and never a transcript snapshot, so the two do not conflict; README documents running both. (Design call; owner may want agent-refresh to stand down when viyu-agents is enabled.)
+**Coexistence with other carry-forward hooks.** Another plugin's restore hook may also inject after `source: compact`. agent-refresh injects only its one pointer line and never a transcript snapshot, so the two do not conflict; README documents running both. (Design call; owner may want agent-refresh to stand down when other carry-forward plugins is enabled.)
 
 **Repo and install** (owner decision 2026-12-09). Public GitHub fork `ssmanji89/agent-refresh` of `Benjmhart/agent-refresh`, keeping the fork link so upstream fixes merge and changes can be offered back. Plugin name `agent-refresh`; the repo is its own marketplace. Install: `claude plugin marketplace add ssmanji89/agent-refresh`, then `claude plugin install agent-refresh@agent-refresh`. This design doc moves to `docs/superpowers/specs/` in that repo.
 
