@@ -60,5 +60,12 @@ class Ready(unittest.TestCase):
         self.assertEqual(t.ready_path_after(write([msg("user", "CONTEXT-READY: x.md")]), 0), "")
 
 
+class ReadyAcrossCompaction(unittest.TestCase):
+    def test_ready_found_when_compaction_lands_between_ask_and_reply(self):
+        # review CR-01: a compact_boundary after the ask offset crashed the scan
+        boundary = '{"type": "system", "subtype": "compact_boundary", "isSidechain": false}'
+        f = write([usage(200000), boundary, msg("assistant", "CONTEXT-READY: HANDOFF.md")])
+        self.assertEqual(t.ready_path_after(f, 0), "HANDOFF.md")
+
 if __name__ == "__main__":
     unittest.main()

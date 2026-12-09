@@ -81,6 +81,8 @@ def ready_path_after(path: str, offset: int) -> str:
         return ""
     found = ""
     for m in _main_assistant(lines):
+        if m is None:  # a compaction between the ask and the reply
+            continue
         c = m.get("content")
         blocks = [{"type": "text", "text": c}] if isinstance(c, str) else c if isinstance(c, list) else []
         for b in blocks:
