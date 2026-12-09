@@ -33,9 +33,10 @@ Then run `/agent-refresh:setup` once per machine. A plugin cannot set `autoCompa
 
 ## Settings
 
-- `autoCompactWindow` (Claude Code setting, set by setup): where compaction fires. Keep at least 100k tokens of headroom below the model's window: a value too close to the window, or too low for the tool output of one turn, makes Claude Code stop with "Autocompact is thrashing". A `modelSettings.<model>.autoCompactWindow` entry is honored.
-- `ask_at_ratio` (plugin option, default 0.85): ask for the handoff at this fraction of `autoCompactWindow`.
+- `autoCompactWindow` (Claude Code setting, set by setup): where compaction fires. Keep at least 100k tokens of headroom below the model's window: a value too close to the window, or too low for the tool output of one turn, makes Claude Code stop with "Autocompact is thrashing". It must also sit well above a new session's starting size, which hook output and skill lists can push past 100k tokens: a 150000 window thrashed immediately on a 149k start. A `modelSettings.<model>.autoCompactWindow` entry is honored.
+- `ask_at_ratio` (plugin option, default 0.85): ask for the handoff at this fraction of the real compaction point, which Claude Code puts about 28k below `autoCompactWindow` (agent-refresh subtracts 33k).
 - `AGENT_REFRESH_STATE` (environment): where per-session state lives; default `~/.local/state/agent-refresh`.
+- `AGENT_REFRESH_DEBUG` (environment, e.g. through a settings file's `env`): any value appends one JSON line per hook call to `debug.log` in the state folder.
 
 ## Why compaction, not `/clear`
 

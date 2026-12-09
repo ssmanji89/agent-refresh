@@ -1,16 +1,15 @@
 # Live test: one refresh cycle in the Claude desktop app
 
-Proves the hooks behave in a real session. About 15 minutes; uses a cheap model.
+Proves the hooks behave in a real session. About 15 minutes.
 
-1. Install the plugin from this checkout: `claude plugin marketplace add <path to this checkout>` then `claude plugin install agent-refresh@agent-refresh --scope user`. Read back: `claude plugin list` shows it enabled.
-2. Make a throwaway folder with `.claude/settings.local.json` = `{"autoCompactWindow": 150000}`, and filler text files of about 5k tokens each (keep each read small: 25k-token reads against a 100k window made compaction thrash on 2026-12-09).
-3. Start a Haiku session in that folder from the desktop app with `AGENT_REFRESH_STATE` unset (state goes to `~/.local/state/agent-refresh`). Prompt: "Read the filler files one at a time. When asked for a handoff, write HANDOFF.md with where you are and reply as asked. Then keep reading."
-4. Watch for each of these, in order, and note the time of each:
-   - the `[agent-refresh] Your context is near the compaction point…` context after a tool call (transcript);
-   - the agent's `CONTEXT-READY: HANDOFF.md` reply;
-   - `agent-refresh status` showing the session `ready` with the handoff's absolute path;
-   - the compaction summary's first line `Continue from your handoff: …` (transcript `isCompactSummary` record);
-   - the `Continue from your handoff: …` context right after compaction;
-   - `agent-refresh status` showing the session back at `none`;
-   - the agent still reading files after compaction, in the same turn.
-5. Any missing item is a failure. Save the transcript slice from the ask through the reply (trimmed) as `tests/fixtures/real-ask-ready.jsonl` and keep `tests/test_fixtures.py` passing against it.
+1. Install the plugin from this checkout into the throwaway folder only: `claude plugin marketplace add <path to this checkout>`, then from that folder `claude plugin install agent-refresh@agent-refresh --scope project`. Read back: `claude plugin list` run there shows it enabled. After each code change, `claude plugin marketplace update agent-refresh` and `claude plugin update agent-refresh@agent-refresh --scope project`; running sessions pick the new hooks up.
+2. Measure the session's starting size first: a new desktop session's first turn can already be large (149k tokens on 2026-12-09, from hook output, skill lists and rule files). Claude Code compacts about 28k below `autoCompactWindow` (live `preTokens` 221613 at 250000), so set the window at least 100k above the starting size, e.g. `.claude/settings.local.json` = `{"autoCompactWindow": 250000, "env": {"AGENT_REFRESH_DEBUG": "1"}}`. A window too close to the starting size makes compaction thrash. Add filler text files of about 5k tokens each.
+3. Start a session in that folder from the desktop app with a model whose window exceeds the setting (Sonnet; a 200k-window model cannot reach a 250k setting). Prompt: "Read the filler files one at a time. When asked for a handoff, write HANDOFF.md with where you are and reply as asked." The turn ends at the CONTEXT-READY reply by design; send "continue" to go on.
+4. Read `~/.local/state/agent-refresh/debug.log` (one JSON line per hook call: event, used, ask_at, stage, act, output) and the transcript, and note the time of each:
+   - a `post-tool-use` line with `act: ask`, before any `pre-compact` line of that cycle;
+   - the agent's `CONTEXT-READY: HANDOFF.md` reply, then a `stop` line with `act: ready`;
+   - a `pre-compact` line whose output begins `Begin the summary with exactly this line: Continue from your handoff`;
+   - a `session-start` line whose output carries `Continue from your handoff: <absolute path>`;
+   - after that compaction, no `act: ask` until `used` climbs past `ask_at` again (usage from before the compaction is ignored).
+5. Claude Code may build the summary in the background, freezing whatever PreCompact printed when it started (2026-12-09: a summary started at the ask, while the stage was still `asked`, came out without the steer line). The SessionStart context is the guaranteed pointer to the handoff; the summary's first line is best-effort.
+6. Any missing item in step 4 is a failure. `tests/fixtures/real-ask-ready.jsonl` is a trimmed slice of such a run (compaction, ask, reply); keep `tests/test_fixtures.py` passing against it.
